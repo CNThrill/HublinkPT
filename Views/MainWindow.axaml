@@ -1,0 +1,399 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:HubLink.ViewModels"
+        xmlns:models="using:HubLink.Models"
+        xmlns:conv="using:HubLink.Converters"
+        x:Class="HubLink.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="HubLink — Regional Logistics Data Exchange"
+        Width="1140" Height="720"
+        MinWidth="900" MinHeight="560"
+        Background="#F8FAFC"
+        FontFamily="Segoe UI, sans-serif">
+
+  <Window.Resources>
+    <conv:StatusBadgeBgConverter x:Key="StatusBadgeBg"/>
+    <conv:StatusBadgeFgConverter x:Key="StatusBadgeFg"/>
+    <conv:ErrorBgConverter x:Key="ErrorBg"/>
+    <conv:ErrorFgConverter x:Key="ErrorFg"/>
+  </Window.Resources>
+
+  <Window.Styles>
+    <!-- Primary button -->
+    <Style Selector="Button.primary">
+      <Setter Property="Background"      Value="#1E40AF"/>
+      <Setter Property="Foreground"      Value="White"/>
+      <Setter Property="Padding"         Value="16,8"/>
+      <Setter Property="CornerRadius"    Value="6"/>
+      <Setter Property="FontWeight"      Value="SemiBold"/>
+      <Setter Property="Cursor"          Value="Hand"/>
+      <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#1D4ED8"/>
+    </Style>
+    <Style Selector="Button.primary:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="#93C5FD"/>
+    </Style>
+    <!-- Ghost button (used in top bar) -->
+    <Style Selector="Button.ghost">
+      <Setter Property="Background"      Value="Transparent"/>
+      <Setter Property="Foreground"      Value="White"/>
+      <Setter Property="BorderBrush"     Value="#93C5FD"/>
+      <Setter Property="BorderThickness" Value="1.5"/>
+      <Setter Property="Padding"         Value="14,7"/>
+      <Setter Property="CornerRadius"    Value="6"/>
+      <Setter Property="FontWeight"      Value="SemiBold"/>
+      <Setter Property="Cursor"          Value="Hand"/>
+    </Style>
+    <Style Selector="Button.ghost:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#1E3A8A"/>
+    </Style>
+    <!-- Card style -->
+    <Style Selector="Border.card">
+      <Setter Property="Background"      Value="#FFFFFF"/>
+      <Setter Property="BorderBrush"     Value="#E2E8F0"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius"    Value="8"/>
+      <Setter Property="Padding"         Value="16"/>
+    </Style>
+    <!-- Column header -->
+    <Style Selector="TextBlock.colhdr">
+      <Setter Property="Foreground"  Value="#475569"/>
+      <Setter Property="FontSize"    Value="11"/>
+      <Setter Property="FontWeight"  Value="SemiBold"/>
+    </Style>
+    <!-- Section label -->
+    <Style Selector="TextBlock.sectionlabel">
+      <Setter Property="Foreground"  Value="#0F172A"/>
+      <Setter Property="FontSize"    Value="13"/>
+      <Setter Property="FontWeight"  Value="SemiBold"/>
+    </Style>
+    <!-- Row hover -->
+    <Style Selector="Border.datarow:pointerover">
+      <Setter Property="Background" Value="#F8FAFC"/>
+    </Style>
+  </Window.Styles>
+
+  <DockPanel>
+
+    <!-- ═══ TOP APP BAR ═══════════════════════════════════════════════════ -->
+    <Border DockPanel.Dock="Top"
+            Background="#1E40AF"
+            Padding="24,0"
+            Height="56">
+      <Grid ColumnDefinitions="*,Auto">
+        <!-- Brand -->
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="10">
+          <TextBlock Text="⬡"
+                     Foreground="#93C5FD"
+                     FontSize="22"
+                     VerticalAlignment="Center"/>
+          <TextBlock Text="HubLink"
+                     Foreground="White"
+                     FontSize="18"
+                     FontWeight="Bold"
+                     VerticalAlignment="Center"/>
+          <Border Background="#1D3B8C"
+                  CornerRadius="4"
+                  Padding="8,2"
+                  Margin="4,0,0,0">
+            <TextBlock Text="Regional Logistics Data Exchange"
+                       Foreground="#BFDBFE"
+                       FontSize="11"
+                       VerticalAlignment="Center"/>
+          </Border>
+        </StackPanel>
+
+        <!-- Actions -->
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Classes="ghost"
+                  Command="{Binding SyncCommand}"
+                  IsEnabled="{Binding !IsLoading}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Text="⟳" FontSize="14" VerticalAlignment="Center"/>
+              <TextBlock Text="Sync Data" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <Button Classes="ghost"
+                  Command="{Binding ExportCsvCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Text="↓" FontSize="14" VerticalAlignment="Center"/>
+              <TextBlock Text="Export Manifest" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- ═══ STATUS BAR ════════════════════════════════════════════════════ -->
+    <Border DockPanel.Dock="Bottom"
+            Background="{Binding HasError, Converter={StaticResource ErrorBg}}"
+            BorderBrush="#E2E8F0"
+            BorderThickness="0,1,0,0"
+            Padding="24,8">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <!-- Loading spinner -->
+        <StackPanel Grid.Column="0"
+                    Orientation="Horizontal"
+                    Spacing="6"
+                    IsVisible="{Binding IsLoading}">
+          <TextBlock Text="⌛" FontSize="12" Foreground="#0369A1" VerticalAlignment="Center"/>
+          <TextBlock Text="Retrieving…"
+                     FontSize="12"
+                     Foreground="#0369A1"
+                     FontWeight="SemiBold"
+                     VerticalAlignment="Center"/>
+        </StackPanel>
+
+        <!-- Status message -->
+        <TextBlock Grid.Column="1"
+                   Text="{Binding StatusMessage}"
+                   FontSize="12"
+                   Foreground="{Binding HasError, Converter={StaticResource ErrorFg}}"
+                   VerticalAlignment="Center"
+                   Margin="8,0"
+                   TextWrapping="NoWrap"
+                   TextTrimming="CharacterEllipsis"/>
+
+        <!-- Last synced -->
+        <TextBlock Grid.Column="2"
+                   Text="{Binding LastSyncedLabel}"
+                   FontSize="11"
+                   Foreground="#94A3B8"
+                   VerticalAlignment="Center"/>
+      </Grid>
+    </Border>
+
+    <!-- ═══ MAIN CONTENT ══════════════════════════════════════════════════ -->
+    <Grid ColumnDefinitions="264,*" Margin="16,12,16,12">
+
+      <!-- ── LEFT SIDEBAR ──────────────────────────────────────────────── -->
+      <StackPanel Grid.Column="0" Spacing="12" Margin="0,0,12,0">
+
+        <!-- Operational Summary card -->
+        <Border Classes="card">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="sectionlabel" Text="Operational Summary"/>
+            <Rectangle Height="1" Fill="#E2E8F0"/>
+
+            <!-- Total -->
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="Total Shipments"
+                         Foreground="#475569"
+                         FontSize="13"
+                         VerticalAlignment="Center"/>
+              <Border Grid.Column="1"
+                      Background="#EFF6FF"
+                      CornerRadius="12"
+                      Padding="12,3">
+                <TextBlock Text="{Binding TotalCount}"
+                           Foreground="#1E40AF"
+                           FontWeight="Bold"
+                           FontSize="13"
+                           HorizontalAlignment="Center"/>
+              </Border>
+            </Grid>
+
+            <!-- Pending -->
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Ellipse Width="8" Height="8" Fill="#B45309"/>
+                <TextBlock Text="Pending" Foreground="#475569" FontSize="13"/>
+              </StackPanel>
+              <Border Grid.Column="1" Background="#FEF3C7" CornerRadius="12" Padding="12,3">
+                <TextBlock Text="{Binding PendingCount}" Foreground="#B45309" FontWeight="Bold" FontSize="13" HorizontalAlignment="Center"/>
+              </Border>
+            </Grid>
+
+            <!-- InTransit -->
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Ellipse Width="8" Height="8" Fill="#0369A1"/>
+                <TextBlock Text="In Transit" Foreground="#475569" FontSize="13"/>
+              </StackPanel>
+              <Border Grid.Column="1" Background="#E0F2FE" CornerRadius="12" Padding="12,3">
+                <TextBlock Text="{Binding InTransitCount}" Foreground="#0369A1" FontWeight="Bold" FontSize="13" HorizontalAlignment="Center"/>
+              </Border>
+            </Grid>
+
+            <!-- Delivered -->
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Ellipse Width="8" Height="8" Fill="#15803D"/>
+                <TextBlock Text="Delivered" Foreground="#475569" FontSize="13"/>
+              </StackPanel>
+              <Border Grid.Column="1" Background="#DCFCE7" CornerRadius="12" Padding="12,3">
+                <TextBlock Text="{Binding DeliveredCount}" Foreground="#15803D" FontWeight="Bold" FontSize="13" HorizontalAlignment="Center"/>
+              </Border>
+            </Grid>
+
+            <!-- Exception -->
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Ellipse Width="8" Height="8" Fill="#B91C1C"/>
+                <TextBlock Text="Exception" Foreground="#475569" FontSize="13"/>
+              </StackPanel>
+              <Border Grid.Column="1" Background="#FEE2E2" CornerRadius="12" Padding="12,3">
+                <TextBlock Text="{Binding ExceptionCount}" Foreground="#B91C1C" FontWeight="Bold" FontSize="13" HorizontalAlignment="Center"/>
+              </Border>
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <!-- Filter card -->
+        <Border Classes="card">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="sectionlabel" Text="Filter by Status"/>
+            <Rectangle Height="1" Fill="#E2E8F0"/>
+            <ListBox ItemsSource="{Binding StatusOptions}"
+                     SelectedItem="{Binding SelectedStatus}"
+                     Background="Transparent"
+                     BorderThickness="0"
+                     Padding="0">
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding}"
+                             Padding="6,5"
+                             FontSize="13"/>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+              <ListBox.Styles>
+                <Style Selector="ListBoxItem">
+                  <Setter Property="Padding"      Value="4,2"/>
+                  <Setter Property="CornerRadius" Value="4"/>
+                </Style>
+                <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
+                  <Setter Property="Background" Value="#EFF6FF"/>
+                </Style>
+                <Style Selector="ListBoxItem:selected TextBlock">
+                  <Setter Property="Foreground" Value="#1E40AF"/>
+                  <Setter Property="FontWeight" Value="SemiBold"/>
+                </Style>
+              </ListBox.Styles>
+            </ListBox>
+          </StackPanel>
+        </Border>
+
+      </StackPanel>
+
+      <!-- ── RIGHT: DATA TABLE ─────────────────────────────────────────── -->
+      <Border Grid.Column="1"
+              Background="#FFFFFF"
+              BorderBrush="#E2E8F0"
+              BorderThickness="1"
+              CornerRadius="8"
+              Padding="0"
+              ClipToBounds="True">
+        <DockPanel>
+
+          <!-- Table header row -->
+          <Border DockPanel.Dock="Top"
+                  Background="#F8FAFC"
+                  BorderBrush="#E2E8F0"
+                  BorderThickness="0,0,0,1"
+                  Padding="16,10">
+            <Grid ColumnDefinitions="130,*,*,120,170">
+              <TextBlock Grid.Column="0" Classes="colhdr" Text="TRACKING #"/>
+              <TextBlock Grid.Column="1" Classes="colhdr" Text="ORIGIN"       Margin="8,0,0,0"/>
+              <TextBlock Grid.Column="2" Classes="colhdr" Text="DESTINATION"  Margin="8,0,0,0"/>
+              <TextBlock Grid.Column="3" Classes="colhdr" Text="STATUS"       Margin="8,0,0,0"/>
+              <TextBlock Grid.Column="4" Classes="colhdr" Text="LAST UPDATED (UTC)" HorizontalAlignment="Right"/>
+            </Grid>
+          </Border>
+
+          <!-- Empty state panel -->
+          <Border DockPanel.Dock="Bottom"
+                  IsVisible="{Binding !DisplayedShipments.Count}"
+                  Padding="40">
+            <StackPanel HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Spacing="10">
+              <TextBlock Text="📦"
+                         FontSize="48"
+                         HorizontalAlignment="Center"/>
+              <TextBlock Text="No shipments to display"
+                         Foreground="#0F172A"
+                         FontSize="15"
+                         FontWeight="SemiBold"
+                         HorizontalAlignment="Center"/>
+              <TextBlock Text="Click 'Sync Data' to retrieve shipments from the central service."
+                         Foreground="#94A3B8"
+                         FontSize="12"
+                         HorizontalAlignment="Center"
+                         TextWrapping="Wrap"
+                         TextAlignment="Center"/>
+            </StackPanel>
+          </Border>
+
+          <!-- Data rows -->
+          <ScrollViewer>
+            <ItemsControl ItemsSource="{Binding DisplayedShipments}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="models:Shipment">
+                  <Border Classes="datarow"
+                          BorderBrush="#E2E8F0"
+                          BorderThickness="0,0,0,1"
+                          Padding="16,10">
+                    <Grid ColumnDefinitions="130,*,*,120,170">
+
+                      <!-- Tracking number -->
+                      <TextBlock Grid.Column="0"
+                                 Text="{Binding TrackingNumber}"
+                                 Foreground="#0F172A"
+                                 FontWeight="SemiBold"
+                                 FontSize="13"
+                                 VerticalAlignment="Center"/>
+
+                      <!-- Origin -->
+                      <TextBlock Grid.Column="1"
+                                 Text="{Binding Origin}"
+                                 Foreground="#0F172A"
+                                 FontSize="13"
+                                 Margin="8,0,0,0"
+                                 VerticalAlignment="Center"
+                                 TextWrapping="Wrap"/>
+
+                      <!-- Destination -->
+                      <TextBlock Grid.Column="2"
+                                 Text="{Binding Destination}"
+                                 Foreground="#0F172A"
+                                 FontSize="13"
+                                 Margin="8,0,0,0"
+                                 VerticalAlignment="Center"
+                                 TextWrapping="Wrap"/>
+
+                      <!-- Status badge -->
+                      <Border Grid.Column="3"
+                              Background="{Binding Status, Converter={StaticResource StatusBadgeBg}}"
+                              CornerRadius="12"
+                              Padding="10,3"
+                              HorizontalAlignment="Left"
+                              VerticalAlignment="Center"
+                              Margin="8,0,0,0">
+                        <TextBlock Text="{Binding Status}"
+                                   Foreground="{Binding Status, Converter={StaticResource StatusBadgeFg}}"
+                                   FontSize="11"
+                                   FontWeight="SemiBold"/>
+                      </Border>
+
+                      <!-- Last updated -->
+                      <TextBlock Grid.Column="4"
+                                 Text="{Binding LastUpdatedUtc, StringFormat='{}{0:yyyy-MM-dd HH:mm}'}"
+                                 Foreground="#475569"
+                                 FontSize="12"
+                                 HorizontalAlignment="Right"
+                                 VerticalAlignment="Center"/>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+
+        </DockPanel>
+      </Border>
+
+    </Grid>
+  </DockPanel>
+</Window>
